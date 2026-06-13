@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuraHands — AI Hand Tracking Experience</title>
+  <meta name="description" content="AuraHands: A futuristic AI-powered hand tracking web app with real-time gesture recognition, cinematic particle effects, and neon trails. Built with MediaPipe, Three.js, and Canvas API." />
+  <meta property="og:title" content="AuraHands — AI Hand Tracking Experience" />
+  <meta property="og:description" content="Real-time hand tracking with cinematic particle effects, gesture recognition, and 6 stunning visual modes." />
+  <meta property="og:type" content="website" />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- MediaPipe Hands -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.min.js" crossorigin="anonymous"></script>
+
+  <!-- Three.js (for bloom post-processing) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+
+  <div id="app">
+
+    <!-- ── Webcam Video (hidden, used as MediaPipe source) ── -->
+    <video id="webcam" autoplay playsinline muted></video>
+
+    <!-- ── Main Effects Canvas ── -->
+    <canvas id="effectsCanvas"></canvas>
+
+    <!-- ── Bloom/Glow Overlay Canvas ── -->
+    <canvas id="glowCanvas"></canvas>
+
+    <!-- ── Landing / Start Screen ── -->
+    <div id="landing-screen">
+      <canvas id="landing-particles"></canvas>
+      <h1 class="landing-title animate-in" data-text="AURAHANDS">AURAHANDS</h1>
+      <p class="landing-subtitle animate-in animate-in-delay-1">AI-Powered Hand Tracking Experience</p>
+      <div class="landing-features animate-in animate-in-delay-2">
+        <span class="feature-tag">Real-Time Tracking</span>
+        <span class="feature-tag">Gesture Recognition</span>
+        <span class="feature-tag">Neon Trails</span>
+        <span class="feature-tag">6 Visual Modes</span>
+        <span class="feature-tag">Particle Effects</span>
+        <span class="feature-tag">Audio Reactive</span>
+      </div>
+      <button id="btn-start" class="btn btn-primary btn-start animate-in animate-in-delay-3">
+        ▶ Start Camera
+      </button>
+      <p class="landing-subtitle animate-in animate-in-delay-4" style="margin-top: 16px; font-size: 0.7rem; opacity: 0.5;">
+        Requires webcam access • Works best in Chrome
+      </p>
+    </div>
+
+    <!-- ── UI Overlay (shown after camera starts) ── -->
+    <div id="ui-overlay">
+
+      <!-- Title -->
+      <div class="header">
+        <h1 class="title" data-text="AURAHANDS">AURAHANDS</h1>
+        <p class="subtitle">Hand Tracking Active</p>
+      </div>
+
+      <!-- Gesture Indicator (top-left) -->
+      <div id="gesture-indicator" class="panel">
+        <span class="gesture-emoji" id="gesture-emoji">✋</span>
+        <span class="gesture-name" id="gesture-name">None</span>
+      </div>
+
+      <!-- FPS Counter (top-right) -->
+      <div id="fps-counter">
+        <span id="fps-value">60</span> FPS &nbsp;|&nbsp; <span id="particle-count">0</span> particles
+      </div>
+
+      <!-- Controls Panel (right side) -->
+      <div id="controls-panel" class="hidden">
+        <div class="panel slider-group">
+          <label class="slider-label" for="intensity-slider">Particles</label>
+          <input type="range" id="intensity-slider" class="slider" min="0" max="5" step="0.1" value="1" />
+        </div>
+
+        <div class="panel toggle-group">
+          <span class="toggle-label">Background</span>
+          <div id="toggle-bg" class="toggle active" data-tooltip="Toggle webcam background"></div>
+        </div>
+
+        <div class="panel toggle-group">
+          <span class="toggle-label">Sound</span>
+          <div id="toggle-sound" class="toggle" data-tooltip="Toggle audio reactive mode"></div>
+        </div>
+
+        <div class="panel toggle-group">
+          <span class="toggle-label">Skeleton</span>
+          <div id="toggle-skeleton" class="toggle active" data-tooltip="Toggle hand skeleton"></div>
+        </div>
+      </div>
+
+      <!-- Mode Selection Panel (bottom center) -->
+      <div id="mode-panel" class="panel hidden">
+        <button class="mode-btn active" data-mode="cyberpunk" id="mode-cyberpunk">
+          <span class="mode-icon">🌆</span>
+          <span class="mode-name">Neon</span>
+        </button>
+        <button class="mode-btn" data-mode="galaxy" id="mode-galaxy">
+          <span class="mode-icon">🌌</span>
+          <span class="mode-name">Galaxy</span>
+        </button>
+        <button class="mode-btn" data-mode="fire" id="mode-fire">
+          <span class="mode-icon">🔥</span>
+          <span class="mode-name">Fire</span>
+        </button>
+        <button class="mode-btn" data-mode="electric" id="mode-electric">
+          <span class="mode-icon">⚡</span>
+          <span class="mode-name">Electric</span>
+        </button>
+        <button class="mode-btn" data-mode="magic" id="mode-magic">
+          <span class="mode-icon">✨</span>
+          <span class="mode-name">Magic</span>
+        </button>
+        <button class="mode-btn" data-mode="hologram" id="mode-hologram">
+          <span class="mode-icon">🔮</span>
+          <span class="mode-name">Hologram</span>
+        </button>
+      </div>
+
+      <!-- Action Buttons (bottom-right) -->
+      <div id="action-bar" class="hidden">
+        <button id="btn-screenshot" class="btn btn-action" data-tooltip="Screenshot">📷</button>
+        <button id="btn-record" class="btn btn-action" data-tooltip="Record Video">⏺</button>
+        <button id="btn-fullscreen" class="btn btn-action" data-tooltip="Fullscreen">⛶</button>
+      </div>
+
+      <!-- Status Message -->
+      <div id="status-message"></div>
+    </div>
+
+  </div>
+
+  <!-- ── Module Scripts ── -->
+  <script src="audio.js"></script>
+  <script src="particles.js"></script>
+  <script src="gestures.js"></script>
+  <script src="effects.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
